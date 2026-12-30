@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gallery Town｜211 自主學習成果展（雙欄即時預覽）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Caveat:wght@600;700&display=swap');
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f5f2eb;
+      color: #292524;
+    }
+    .handwriting {
+      font-family: 'Caveat', 'Noto Sans TC', cursive, sans-serif;
+    }
+    .polaroid {
+      background: #ffffff;
+      padding: 10px 10px 26px 10px;
+      box-shadow: 0 10px 24px rgba(28, 25, 23, 0.14);
+      transform: rotate(-1.5deg);
+      transition: transform 0.2s ease;
+    }
+    .polaroid:hover {
+      transform: rotate(0deg) scale(1.01);
+    }
+    .clipboard-paper {
+      background: #fffdf7;
+      border: 1px solid #e7e2d6;
+      box-shadow: 0 8px 20px rgba(41, 37, 36, 0.08);
+    }
+    .toast-enter {
+      animation: fadeSlide 0.25s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#faf7f2]/95 backdrop-blur border-b border-stone-200 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shadow-sm">🏘️</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-stone-800 leading-tight">Gallery Town｜211 自主學習成果展</h1>
+          <p class="text-xs text-stone-500">6 關策展任務 × 雙欄即時預覽 × 帳號跨裝置存檔 × Padlet 成果牆</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="saveStatusBadge" class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">
+          🟢 已自動儲存
+        </span>
+        <button onclick="openAccountModal()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-stone-800 text-white hover:bg-stone-700 transition">
+          🔑 帳號存檔 / 週末接續
+        </button>
+        <button onclick="openPadletModal()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-500 text-white hover:bg-amber-600 transition">
+          📤 匯出至 Padlet
+        </button>
+        <button onclick="resetToExample()" class="text-xs font-medium px-2.5 py-1.5 rounded-xl border border-stone-300 text-stone-600 hover:bg-stone-100 transition">
+          載入範例
+        </button>
+      </div>
+    </div>
+
+    <!-- 6 關任務進度條 -->
+    <div id="stepNav" class="max-w-7xl mx-auto mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+  </header>
+
+  <!-- 主內容：雙欄即時預覽 -->
+  <main class="max-w-7xl w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 sm:p-6">
+    <!-- 左欄：6 關任務表單 -->
+    <section class="lg:col-span-5 bg-white rounded-3xl border border-stone-200 shadow-sm p-5 sm:p-6 h-fit">
+      <div id="formContainer"></div>
+
+      <div class="mt-6 pt-4 border-t border-stone-200 flex items-center justify-between gap-3">
+        <button id="prevStepBtn" onclick="changeStep(currentStep - 1)" class="px-4 py-2.5 rounded-xl border border-stone-300 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40">
+          ← 上一關
+        </button>
+        <div class="text-xs text-stone-400 font-medium">任務 <span id="stepIndicator">1</span> / 6</div>
+        <button id="nextStepBtn" onclick="handleNextOrFinish()" class="px-5 py-2.5 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition">
+          下一關 →
+        </button>
+      </div>
+    </section>
+
+    <!-- 右欄：即時預覽區 -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <div class="bg-white rounded-3xl border border-stone-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button id="viewProfBtn" onclick="setViewMode('professor')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-800 text-white">
+            🎓 教授審查視角
+          </button>
+          <button id="viewTownBtn" onclick="setViewMode('town')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-100 text-stone-700 hover:bg-stone-200">
+            🏘️ 小鎮地圖視角
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportPosterPNG()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200">
+            📸 下載海報 PNG
+          </button>
+          <button onclick="copyPadletText()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">
+            📋 複製貼文文字
+          </button>
+        </div>
+      </div>
+
+      <div id="previewCaptureArea" class="rounded-3xl overflow-hidden">
+        <div id="previewContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 帳號存檔 / 週末接續 Modal -->
+  <div id="accountModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-stone-800">🔑 帳號存檔 / 週末接續</h2>
+        <button onclick="closeModal('accountModal')" class="text-stone-400 hover:text-stone-700 text-xl">✕</button>
+      </div>
+      <p class="text-xs text-stone-600 mb-4 leading-relaxed">
+        輸入你的班級、座號與 4 碼鑰匙，即可把目前進度存到老師的 Google 試算表與雲端硬碟；週末在家用手機或電腦打開同一個網址，輸入相同資料就能接續！
+      </p>
+
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-600 mb-1">班級</label>
+          <select id="loginClass" class="w-full rounded-xl border border-stone-300 px-2.5 py-2 text-xs bg-white">
+            <option value="211" selected>211</option>
+            <option value="高一忠">高一忠</option>
+            <option value="高一孝">高一孝</option>
+            <option value="高二忠">高二忠</option>
+            <option value="高二孝">高二孝</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-600 mb-1">座號</label>
+          <input id="loginSeat" type="text" placeholder="05" class="w-full rounded-xl border border-stone-300 px-2.5 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-stone-600 mb-1">4 碼鑰匙</label>
+          <input id="loginKey" type="password" maxlength="4" placeholder="1234" class="w-full rounded-xl border border-stone-300 px-2.5 py-2 text-xs" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <button onclick="saveToCloud()" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">
+          💾 儲存至我的帳號
+        </button>
+        <button onclick="loadFromCloud()" class="py-2.5 rounded-xl bg-stone-800 text-white text-xs font-bold hover:bg-stone-900">
+          🔓 登入並接續進度
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-stone-200 flex items-center justify-between gap-2">
+        <button onclick="downloadJsonBackup()" class="text-xs font-semibold text-stone-600 hover:underline">
+          📥 下載備份檔 (.json)
+        </button>
+        <label class="text-xs font-semibold text-amber-700 hover:underline cursor-pointer">
+          📤 匯入備份檔
+          <input type="file" accept=".json" class="hidden" onchange="importJsonBackup(event)" />
+        </label>
+      </div>
+      <p id="cloudFeedback" class="mt-3 text-xs text-stone-500 min-h-[1.25rem]"></p>
+    </div>
+  </div>
+
+  <!-- 防漏交 Padlet 引導 Modal -->
+  <div id="padletModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-stone-200">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold text-stone-800">🎉 最後一步：交到 211 班級 Padlet</h2>
+        <button onclick="closeModal('padletModal')" class="text-stone-400 hover:text-stone-700 text-xl">✕</button>
+      </div>
+      <p class="text-xs text-stone-600 mb-4">請依序完成以下 3 個步驟，讓全班與教授都能看到你的完整展間：</p>
+
+      <div class="space-y-3">
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-amber-900">Step 1：下載展間海報 PNG</div>
+            <div class="text-[11px] text-amber-700">包含封面、幕後工作台、三階段轉折與大傳手寫筆記</div>
+          </div>
+          <button id="padletStep1Btn" onclick="exportPosterPNG(); markPadletStep(1);" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold whitespace-nowrap">
+            下載 PNG
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-stone-800">Step 2：複製貼文文字與連結</div>
+            <div class="text-[11px] text-stone-500">已整理好標題、能力徽章、成果連結與延伸行動</div>
+          </div>
+          <button id="padletStep2Btn" onclick="copyPadletText(); markPadletStep(2);" class="px-3 py-2 rounded-xl bg-stone-800 text-white text-xs font-bold whitespace-nowrap">
+            複製文字
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-emerald-900">Step 3：前往 211 Padlet 上傳</div>
+            <div class="text-[11px] text-emerald-700">按「＋」貼上 PNG 圖片與剛剛複製的文字</div>
+          </div>
+          <a id="padletLinkBtn" href="https://padlet.com/tntcsh/gallery-town-211-s026v2z92zvxs43n1gl5" target="_blank" rel="noopener" onclick="markPadletStep(3)" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold whitespace-nowrap">
+            前往 Padlet ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手寫學習單放大 Lightbox -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4" onclick="closeModal('lightboxModal')">
+    <div class="max-w-3xl w-full bg-white rounded-2xl p-3 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-2 pb-2">
+        <span class="text-sm font-bold text-stone-800">📄 大傳講座手寫學習單放大檢視</span>
+        <button onclick="closeModal('lightboxModal')" class="text-stone-500 hover:text-stone-900 font-bold">✕ 關閉</button>
+      </div>
+      <img id="lightboxImg" src="" alt="手寫學習單放大" class="w-full max-h-[78vh] object-contain rounded-xl bg-stone-100" />
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    // =========================================================================
+    // 【教師部署區】已填入你的 Google Apps Script 網址與 211 班 Padlet 網址
+    // =========================================================================
+    const DEFAULT_CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbwjU-AM4Etoz41xWa2NKa4F_UEeCym7mOBJ6W2_3ba054YT2rSNBW2LxNRrUiO8UQAFCg/exec';
+    const DEFAULT_PADLET_URL = 'https://padlet.com/tntcsh/gallery-town-211-s026v2z92zvxs43n1gl5';
+    const LOCAL_STORAGE_KEY = 'gallery_town_211_autosave_v1';
+
+    const HOUSE_THEMES = {
+      wood: { name: '溫馨木屋', emoji: '🏡', accent: '#d97706', bg: 'from-amber-50 to-orange-50', border: 'border-amber-200' },
+      greenhouse: { name: '玻璃花房', emoji: '🌿', accent: '#059669', bg: 'from-emerald-50 to-teal-50', border: 'border-emerald-200' },
+      lab: { name: '科技實驗室', emoji: '🔬', accent: '#2563eb', bg: 'from-sky-50 to-indigo-50', border: 'border-sky-200' },
+      bookstore: { name: '復古書店', emoji: '📚', accent: '#7c3aed', bg: 'from-violet-50 to-stone-50', border: 'border-violet-200' }
+    };
+
+    const PRESET_COVERS = {
+      language: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1200&q=70',
+      bts: 'https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=1000&q=70'
+    };
+
+    const DEFAULT_WORKSHEET_IMG = 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=70';
+
+    const COMPETENCY_OPTIONS = ['資料分析', '實作除錯', '英文表達', '跨領域整合', '訪談調查', '視覺設計', '獨立研究'];
+    const COMM_FIELDS = ['財經／管理', '政治／公共行政', '法律', '文史哲', '社會／心理', '藝術／設計'];
+    const COMM_TIPS = [
+      '重新定義題目（標題力）',
+      '設定目標讀者（受眾思維）',
+      '轉換呈現載體（視覺化與轉譯）',
+      '梳理探索脈絡（說故事能力）'
+    ];
+
+    const STEPS = [
+      { id: 1, title: '領取門牌', short: '1. 門牌選屋' },
+      { id: 2, title: '掛上招牌', short: '2. 主題動機' },
+      { id: 3, title: '擺放展品', short: '3. 展品工具' },
+      { id: 4, title: '策展筆記', short: '4. 轉折提問' },
+      { id: 5, title: '開門迎賓', short: '5. 檢核發布' },
+      { id: 6, title: '大傳跨界', short: '6. 講座筆記' }
+    ];
+
+    const EXAMPLE_DATA = {
+      classRoom: '211',
+      seat: '05',
+      name: '王小明 / Leo',
+      category: '語言文化',
+      competencies: ['英文表達', '跨領域整合', '獨立研究'],
+      houseStyle: 'bookstore',
+      editKey: '1234',
+      title: '用英文 Podcast 拆解新聞敘事：30 天影子跟讀挑戰',
+      subtitle: '從聽不懂連音，到能分析媒體如何用字眼塑造受眾情緒',
+      motivation: '前 5 週我原本只想練聽力，但發現只背單字很難記住；後來決定結合英文新聞與傳播視角，觀察不同媒體如何用關鍵字引導讀者。',
+      coverImg: PRESET_COVERS.language,
+      outputType: '簡報 (Canva / Slides)',
+      mainUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      extraUrl: 'https://www.notion.so',
+      toolkit: 'CNN 10, Notion, Google Scholar, 逐字稿標記',
+      btsImg: PRESET_COVERS.bts,
+      btsCaption: '第 2 週手寫逐字稿，畫滿重音與語調起伏',
+      stage1: '原訂每天聽 3 篇 BBC 新聞並做摘要',
+      stage2: '發現太難卡關，改為 1 篇精聽＋影子跟讀',
+      stage3: '完成 30 篇音檔對照與媒體用詞比較表',
+      highlight: '用對比表格呈現同一事件在英文媒體中的情緒詞彙差異，教授 30 秒就能看懂。',
+      takeaway: 'Consistency beats perfection.',
+      nextQuestion: '如果還有下一個 18 小時，我想比較台美青少年在短影音平台上對同一議題的留言情緒差異。',
+      commField: '文史哲',
+      commKeyword: '數位敘事（Digital Storytelling）',
+      commInsight: '講者提到「受眾思維」能把冷門研究變成好懂的故事，讓我決定在簡報開頭先放一個情境提問。',
+      commAngle: '把原本的聽力紀錄改造成「給高中生的跨文化解讀指南」',
+      commLiteracy: '查證二手引用來源，避免只看單一社群截圖就下定論。',
+      commTips: ['重新定義題目（標題力）', '設定目標讀者（受眾思維）'],
+      commNextAction: '第 6 週起補上 2 頁「受眾分析」與手寫逐字稿對照圖。',
+      worksheetImg: DEFAULT_WORKSHEET_IMG,
+      commSaved: false,
+      published: false
+    };
+
+    let currentStep = 1;
+    let viewMode = 'professor';
+    let state = { ...EXAMPLE_DATA };
+    let saveTimer = null;
+
+    function showToast(msg, type = 'info') {
+      const el = document.createElement('div');
+      const color = type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-stone-800';
+      el.className = `toast-enter ${color} text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openAccountModal() {
+      document.getElementById('loginClass').value = state.classRoom || '211';
+      document.getElementById('loginSeat').value = state.seat || '';
+      document.getElementById('loginKey').value = state.editKey || '';
+      document.getElementById('cloudFeedback').textContent = '';
+      openModal('accountModal');
+    }
+
+    function openPadletModal() {
+      document.getElementById('padletLinkBtn').href = DEFAULT_PADLET_URL;
+      openModal('padletModal');
+    }
+
+    function markPadletStep(stepNum) {
+      const btn = document.getElementById(`padletStep${stepNum}Btn`);
+      if (btn) btn.textContent = '✅ 已完成';
+    }
+
+    // 圖片壓縮（避免 localStorage 與雲端 JSON 過大）
+    function compressImageFile(file, maxWidth = 1000, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function scheduleAutoSave() {
+      const badge = document.getElementById('saveStatusBadge');
+      badge.textContent = '⏳ 儲存中...';
+      badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-100 text-amber-800';
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ currentStep, state }));
+          badge.textContent = '🟢 已自動儲存';
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800';
+        } catch (err) {
+          badge.textContent = '⚠️ 容量已滿（建議存雲端）';
+          badge.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-rose-100 text-rose-800';
+        }
+      }, 300);
+    }
+
+    function loadAutoSave() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.state) state = { ...EXAMPLE_DATA, ...parsed.state };
+        if (parsed.currentStep) currentStep = Math.min(6, Math.max(1, Number(parsed.currentStep)));
+      } catch (err) {
+        console.warn('自動存檔讀取失敗', err);
+      }
+    }
+
+    function getAccountId() {
+      const cls = (document.getElementById('loginClass').value || state.classRoom || '211').trim();
+      const seat = (document.getElementById('loginSeat').value || state.seat || '').trim().padStart(2, '0');
+      const key = (document.getElementById('loginKey').value || state.editKey || '').trim();
+      if (!seat || key.length < 4) return '';
+      return `${cls}_${seat}_${key}`;
+    }
+
+    async function saveToCloud() {
+      const accountId = getAccountId();
+      const fb = document.getElementById('cloudFeedback');
+      if (!accountId) {
+        fb.textContent = '請輸入座號與 4 碼鑰匙。';
+        return;
+      }
+      state.classRoom = document.getElementById('loginClass').value;
+      state.seat = document.getElementById('loginSeat').value.trim();
+      state.editKey = document.getElementById('loginKey').value.trim();
+      scheduleAutoSave();
+
+      fb.textContent = '正在上傳至雲端...';
+      try {
+        const res = await fetch(DEFAULT_CLOUD_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'save',
+            accountId,
+            payload: { currentStep, state }
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          fb.textContent = `✅ 已存檔至雲端（${data.updatedAt}）`;
+          showToast('雲端存檔成功！', 'success');
+        } else {
+          fb.textContent = `❌ 存檔失敗：${data.error}`;
+        }
+      } catch (err) {
+        fb.textContent = `❌ 連線錯誤：${err.message}`;
+      }
+    }
+
+    async function loadFromCloud() {
+      const accountId = getAccountId();
+      const fb = document.getElementById('cloudFeedback');
+      if (!accountId) {
+        fb.textContent = '請輸入座號與 4 碼鑰匙。';
+        return;
+      }
+      fb.textContent = '正在查詢雲端進度...';
+      try {
+        const url = `${DEFAULT_CLOUD_API_URL}?action=load&accountId=${encodeURIComponent(accountId)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.ok && data.payload) {
+          state = { ...EXAMPLE_DATA, ...(data.payload.state || {}) };
+          currentStep = Math.min(6, Math.max(1, Number(data.payload.currentStep || 1)));
+          scheduleAutoSave();
+          renderAll();
+          fb.textContent = `✅ 已接續上次進度（任務 ${currentStep}）`;
+          showToast('已載入雲端進度！', 'success');
+        } else {
+          fb.textContent = `⚠️ ${data.error || '查無存檔紀錄'}`;
+        }
+      } catch (err) {
+        fb.textContent = `❌ 連線錯誤：${err.message}`;
+      }
+    }
+
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify({ currentStep, state }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `GalleryTown_${state.classRoom || '211'}_${state.seat || '00'}.json`;
+      a.click();
+    }
+
+    function importJsonBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.state) state = { ...EXAMPLE_DATA, ...parsed.state };
+          if (parsed.currentStep) currentStep = Number(parsed.currentStep) || 1;
+          scheduleAutoSave();
+          renderAll();
+          showToast('已匯入備份檔！', 'success');
+        } catch {
+          showToast('備份檔格式不正確', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function changeStep(step) {
+      currentStep = Math.min(6, Math.max(1, step));
+      scheduleAutoSave();
+      renderAll();
+    }
+
+    function handleNextOrFinish() {
+      if (currentStep < 6) {
+        changeStep(currentStep + 1);
+      } else {
+        state.commSaved = true;
+        state.published = true;
+        scheduleAutoSave();
+        renderAll();
+        openPadletModal();
+      }
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.getElementById('viewProfBtn').className = mode === 'professor'
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-800 text-white'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-100 text-stone-700 hover:bg-stone-200';
+      document.getElementById('viewTownBtn').className = mode === 'town'
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-800 text-white'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-100 text-stone-700 hover:bg-stone-200';
+      renderPreview();
+    }
+
+    function resetToExample() {
+      state = { ...EXAMPLE_DATA };
+      currentStep = 1;
+      scheduleAutoSave();
+      renderAll();
+      showToast('已載入範例資料');
+    }
+
+    function buildPadletPostText() {
+      const badges = (state.competencies || []).map(c => `#${c}`).join(' ');
+      return [
+        `【${state.classRoom || '211'} 班 ${state.seat || '--'} 號 ${state.name || '策展人'}】${state.title || '自主學習展間'}`,
+        state.subtitle ? `副標題：${state.subtitle}` : '',
+        badges ? `核心能力：${badges}` : '',
+        state.highlight ? `亮點：${state.highlight}` : '',
+        state.takeaway ? `Takeaway：${state.takeaway}` : '',
+        state.mainUrl ? `成果連結：${state.mainUrl}` : '',
+        `大傳跨界學群：${state.commField || ''}｜下一步：${state.commNextAction || ''}`
+      ].filter(Boolean).join('\n');
+    }
+
+    function copyPadletText() {
+      const text = buildPadletPostText();
+      navigator.clipboard?.writeText(text).then(
+        () => showToast('已複製 Padlet 貼文文字！', 'success'),
+        () => showToast('請手動複製貼文內容', 'error')
+      );
+    }
+
+    async function exportPosterPNG() {
+      const prevMode = viewMode;
+      if (viewMode !== 'professor') setViewMode('professor');
+      await new Promise(r => setTimeout(r, 150));
+      const target = document.getElementById('previewCaptureArea');
+      try {
+        const canvas = await html2canvas(target, { scale: 1.6, useCORS: true, backgroundColor: '#faf7f2' });
+        const link = document.createElement('a');
+        link.download = `GalleryTown_${state.classRoom || '211'}_${state.seat || '00'}_${state.name || '展間'}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('已下載展間海報 PNG！', 'success');
+      } catch (err) {
+        showToast('海報匯出失敗，請改用截圖或檢查圖片權限', 'error');
+      } finally {
+        if (prevMode !== 'professor') setViewMode(prevMode);
+      }
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      openModal('lightboxModal');
+    }
+
+    function renderStepNav() {
+      const nav = document.getElementById('stepNav');
+      nav.innerHTML = STEPS.map(s => {
+        const active = s.id === currentStep;
+        return `
+          <button onclick="changeStep(${s.id})" class="px-3 py-2 rounded-2xl text-xs font-bold border transition text-left ${
+            active
+              ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+              : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+          }">
+            ${s.short}
+          </button>
+        `;
+      }).join('');
+      document.getElementById('stepIndicator').textContent = currentStep;
+      document.getElementById('prevStepBtn').disabled = currentStep === 1;
+      document.getElementById('nextStepBtn').textContent = currentStep < 6 ? '下一關 →' : '🎉 完成並交到 Padlet';
+    }
+
+    function toggleCompetency(tag) {
+      const list = state.competencies || [];
+      if (list.includes(tag)) {
+        state.competencies = list.filter(x => x !== tag);
+      } else if (list.length < 3) {
+        state.competencies = [...list, tag];
+      } else {
+        showToast('最多只能選 3 個核心能力徽章');
+        return;
+      }
+      scheduleAutoSave();
+      renderAll();
+    }
+
+    function toggleCommTip(tip) {
+      const list = state.commTips || [];
+      if (list.includes(tip)) {
+        state.commTips = list.filter(x => x !== tip);
+      } else if (list.length < 2) {
+        state.commTips = [...list, tip];
+      } else {
+        showToast('請勾選 1～2 項策展技巧');
+        return;
+      }
+      scheduleAutoSave();
+      renderAll();
+    }
+
+    function bindField(id, key) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        state[key] = el.value;
+        scheduleAutoSave();
+        renderPreview();
+      });
+    }
+
+    async function handleImageUpload(event, key) {
+      const file = event.target.files[0];
+      if (!file) return;
+      showToast('正在壓縮圖片...');
+      state[key] = await compressImageFile(file);
+      scheduleAutoSave();
+      renderPreview();
+      showToast('圖片已更新！', 'success');
+    }
+
+    function renderForm() {
+      const c = document.getElementById('formContainer');
+      const step = STEPS[currentStep - 1];
+
+      let body = '';
+      if (currentStep === 1) {
+        body = `
+          <div class="grid grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">班級</label>
+              <select id="inClass" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm bg-white">
+                <option value="211" ${state.classRoom === '211' ? 'selected' : ''}>211</option>
+                <option value="高一忠" ${state.classRoom === '高一忠' ? 'selected' : ''}>高一忠</option>
+                <option value="高二忠" ${state.classRoom === '高二忠' ? 'selected' : ''}>高二忠</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">座號</label>
+              <input id="inSeat" value="${state.seat || ''}" placeholder="05" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">4 碼鑰匙</label>
+              <input id="inKey" value="${state.editKey || ''}" placeholder="1234" maxlength="4" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">姓名／策展人暱稱</label>
+            <input id="inName" value="${state.name || ''}" placeholder="王小明 / Leo" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">挑選展間小屋樣式</label>
+            <div class="grid grid-cols-2 gap-2">
+              ${Object.entries(HOUSE_THEMES).map(([k, v]) => `
+                <button type="button" onclick="state.houseStyle='${k}';scheduleAutoSave();renderAll();" class="p-2.5 rounded-2xl border text-left text-xs font-bold ${state.houseStyle === k ? 'border-amber-500 bg-amber-50' : 'border-stone-200 bg-white'}">
+                  ${v.emoji} ${v.name}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">核心能力徽章（最多 3 個）</label>
+            <div class="flex flex-wrap gap-1.5">
+              ${COMPETENCY_OPTIONS.map(tag => {
+                const active = (state.competencies || []).includes(tag);
+                return `<button type="button" onclick="toggleCompetency('${tag}')" class="px-2.5 py-1 rounded-full text-xs font-semibold ${active ? 'bg-amber-500 text-white' : 'bg-stone-100 text-stone-700'}">#${tag}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentStep === 2) {
+        body = `
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">自主學習主題名稱</label>
+            <input id="inTitle" value="${state.title || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">一句話副標題</label>
+            <input id="inSubtitle" value="${state.subtitle || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">學習動機與原始目標</label>
+            <textarea id="inMotivation" rows="4" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">${state.motivation || ''}</textarea>
+          </div>
+        `;
+      } else if (currentStep === 3) {
+        body = `
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">展間封面圖片</label>
+            <input type="file" accept="image/*" onchange="handleImageUpload(event,'coverImg')" class="text-xs" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">主要成果連結（YouTube / Canva / Drive）</label>
+            <input id="inMainUrl" value="${state.mainUrl || ''}" placeholder="https://..." class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">策展人工具箱（以逗號分隔）</label>
+            <input id="inToolkit" value="${state.toolkit || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">幕後工作台照片（真實草稿／筆記）</label>
+            <input type="file" accept="image/*" onchange="handleImageUpload(event,'btsImg')" class="text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">幕後照片圖說</label>
+            <input id="inBtsCaption" value="${state.btsCaption || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+        `;
+      } else if (currentStep === 4) {
+        body = `
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">歷程 1：原訂計畫</label>
+            <input id="inStage1" value="${state.stage1 || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">歷程 2：卡關與修正</label>
+            <input id="inStage2" value="${state.stage2 || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">歷程 3：最終突破</label>
+            <input id="inStage3" value="${state.stage3 || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">最滿意的成果亮點</label>
+            <textarea id="inHighlight" rows="2" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">${state.highlight || ''}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">英文金句總結 (One-Line Takeaway)</label>
+            <input id="inTakeaway" value="${state.takeaway || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">未完待續的提問</label>
+            <textarea id="inNextQuestion" rows="2" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">${state.nextQuestion || ''}</textarea>
+          </div>
+        `;
+      } else if (currentStep === 5) {
+        body = `
+          <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2 mb-4">
+            <div class="font-bold">發布前檢核清單</div>
+            <div>✅ 已確認右側即時預覽的標題、能力徽章與時間軸</div>
+            <div>✅ 已確認成果連結權限為「知道連結的任何人皆可檢視」</div>
+          </div>
+          <button onclick="openPadletModal()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700">
+            📤 開啟 3 步驟 Padlet 交卷視窗
+          </button>
+        `;
+      } else if (currentStep === 6) {
+        body = `
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">拍照上傳「大傳講座手寫學習單」</label>
+            <input type="file" accept="image/*" onchange="handleImageUpload(event,'worksheetImg')" class="text-xs" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">最靠近的跨界學群</label>
+            <select id="inCommField" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm bg-white">
+              ${COMM_FIELDS.map(f => `<option value="${f}" ${state.commField === f ? 'selected' : ''}>${f}</option>`).join('')}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">核心關鍵字／概念</label>
+            <input id="inCommKeyword" value="${state.commKeyword || ''}" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="mb-3">
+            <label class="block text-xs font-semibold mb-1">期中策展升級技巧（勾選 1～2 項）</label>
+            <div class="flex flex-wrap gap-1.5">
+              ${COMM_TIPS.map(tip => {
+                const active = (state.commTips || []).includes(tip);
+                return `<button type="button" onclick="toggleCommTip('${tip}')" class="px-2.5 py-1 rounded-full text-xs font-semibold ${active ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-700'}">${tip}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">第 6 週起的下一步行動</label>
+            <textarea id="inCommNextAction" rows="2" class="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm">${state.commNextAction || ''}</textarea>
+          </div>
+        `;
+      }
+
+      c.innerHTML = `
+        <div class="mb-4">
+          <span class="text-xs font-bold text-amber-600">TASK 0${step.id}</span>
+          <h2 class="text-xl font-bold text-stone-800">${step.title}</h2>
+        </div>
+        ${body}
+      `;
+
+      bindField('inClass', 'classRoom');
+      bindField('inSeat', 'seat');
+      bindField('inKey', 'editKey');
+      bindField('inName', 'name');
+      bindField('inTitle', 'title');
+      bindField('inSubtitle', 'subtitle');
+      bindField('inMotivation', 'motivation');
+      bindField('inMainUrl', 'mainUrl');
+      bindField('inToolkit', 'toolkit');
+      bindField('inBtsCaption', 'btsCaption');
+      bindField('inStage1', 'stage1');
+      bindField('inStage2', 'stage2');
+      bindField('inStage3', 'stage3');
+      bindField('inHighlight', 'highlight');
+      bindField('inTakeaway', 'takeaway');
+      bindField('inNextQuestion', 'nextQuestion');
+      bindField('inCommField', 'commField');
+      bindField('inCommKeyword', 'commKeyword');
+      bindField('inCommNextAction', 'commNextAction');
+    }
+
+    function renderPreview() {
+      const container = document.getElementById('previewContainer');
+      const theme = HOUSE_THEMES[state.houseStyle] || HOUSE_THEMES.wood;
+      const tools = (state.toolkit || '').split(',').map(s => s.trim()).filter(Boolean);
+
+      if (viewMode === 'town') {
+        const mockSeats = ['01', '05', '12', '18', '27', '35'];
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl border border-stone-200 p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-stone-800">🏘️ 211 Gallery Town 小鎮地圖預覽</h3>
+              <span class="text-xs text-stone-500">你的展間已亮燈</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ${mockSeats.map(seat => {
+                const isMine = seat === (state.seat || '05').padStart(2, '0');
+                return `
+                  <div class="p-4 rounded-2xl border ${isMine ? `${theme.border} bg-gradient-to-br ${theme.bg} ring-2 ring-amber-400` : 'border-stone-200 bg-stone-50'}">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-xl">${isMine ? theme.emoji : '🏠'}</span>
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isMine ? 'bg-amber-500 text-white' : 'bg-stone-200 text-stone-600'}">
+                        ${isMine ? '📢 大傳升級' : `${seat} 號展間`}
+                      </span>
+                    </div>
+                    <div class="font-bold text-sm text-stone-800 truncate">${isMine ? (state.title || '我的自主學習展間') : `同學 ${seat} 號自主學習專題`}</div>
+                    <div class="text-xs text-stone-500 mt-1">${isMine ? `${state.classRoom || '211'} 班 ${state.name || ''}` : '探索中...'}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <article class="bg-[#faf7f2] rounded-3xl border border-stone-200 overflow-hidden shadow-sm">
+          <div class="relative h-56 bg-stone-800">
+            <img src="${state.coverImg || PRESET_COVERS.language}" alt="封面" class="w-full h-full object-cover opacity-80" />
+            <div class="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/30 to-transparent p-6 flex flex-col justify-end text-white">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500">${theme.emoji} ${state.classRoom || '211'} 班 ${state.seat || '--'} 號・${state.name || '策展人'}</span>
+                ${(state.competencies || []).map(c => `<span class="px-2 py-0.5 rounded-full text-[11px] bg-white/20 backdrop-blur-xs">#${c}</span>`).join('')}
+              </div>
+              <h2 class="text-2xl font-bold leading-snug">${state.title || '尚未輸入主題名稱'}</h2>
+              <p class="text-xs text-stone-200 mt-1">${state.subtitle || ''}</p>
+            </div>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <div class="bg-white rounded-2xl p-4 border border-stone-200">
+              <div class="text-xs font-bold text-amber-700 mb-1">📌 學習動機與目標</div>
+              <p class="text-sm text-stone-700 leading-relaxed">${state.motivation || ''}</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <div class="bg-white rounded-2xl p-4 border border-stone-200 space-y-3">
+                <div class="text-xs font-bold text-stone-800">🧰 策展人工具箱與成果連結</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${tools.map(t => `<span class="px-2.5 py-1 rounded-full text-xs bg-amber-50 text-amber-900 border border-amber-200">${t}</span>`).join('')}
+                </div>
+                ${state.mainUrl ? `<a href="${state.mainUrl}" target="_blank" rel="noopener" class="inline-block text-xs font-bold text-blue-600 hover:underline break-all">🔗 開啟主要成果：${state.mainUrl}</a>` : ''}
+              </div>
+
+              <div class="polaroid">
+                <img src="${state.btsImg || PRESET_COVERS.bts}" alt="幕後工作台" class="w-full h-40 object-cover" />
+                <p class="handwriting text-lg text-stone-700 mt-2 text-center">${state.btsCaption || '幕後工作台紀錄'}</p>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-stone-200">
+              <div class="text-xs font-bold text-stone-800 mb-3">⏳ 三階段歷程轉折（Plan vs. Reality）</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <div class="font-bold text-stone-500 mb-1">1. 原訂計畫</div>
+                  <div class="text-stone-700">${state.stage1 || '—'}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <div class="font-bold text-amber-700 mb-1">2. 卡關與修正</div>
+                  <div class="text-stone-800">${state.stage2 || '—'}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div class="font-bold text-emerald-700 mb-1">3. 最終突破</div>
+                  <div class="text-stone-800">${state.stage3 || '—'}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-white rounded-2xl p-4 border border-stone-200">
+                <div class="text-xs font-bold text-stone-800 mb-1">✨ 30 秒亮點 & Takeaway</div>
+                <p class="text-xs text-stone-700 leading-relaxed mb-2">${state.highlight || ''}</p>
+                ${state.takeaway ? `<div class="text-xs font-semibold italic text-amber-700">“${state.takeaway}”</div>` : ''}
+              </div>
+              <div class="bg-yellow-100 rounded-2xl p-4 border border-yellow-300 shadow-xs">
+                <div class="text-xs font-bold text-yellow-900 mb-1">💡 未完待續的提問</div>
+                <p class="text-xs text-yellow-950 leading-relaxed">${state.nextQuestion || ''}</p>
+              </div>
+            </div>
+
+            <div class="clipboard-paper rounded-2xl p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-stone-800 text-white">📢 跨界傳播視角</span>
+                  <span class="text-xs font-bold text-stone-600 ml-2">學群：${state.commField || '文史哲'}</span>
+                </div>
+                <button onclick="openLightbox('${state.worksheetImg || DEFAULT_WORKSHEET_IMG}')" class="text-xs font-bold text-amber-700 hover:underline">
+                  🔍 點擊放大閱讀手寫筆記
+                </button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                <img src="${state.worksheetImg || DEFAULT_WORKSHEET_IMG}" alt="手寫學習單" onclick="openLightbox(this.src)" class="w-full h-44 object-cover rounded-xl border border-stone-200 cursor-zoom-in" />
+                <div class="space-y-2 text-xs text-stone-700">
+                  <div><span class="font-bold">關鍵字：</span>${state.commKeyword || '—'}</div>
+                  <div><span class="font-bold">策展技巧：</span>${(state.commTips || []).join('、') || '—'}</div>
+                  <div><span class="font-bold">下一步行動：</span>${state.commNextAction || '—'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderAll() {
+      renderStepNav();
+      renderForm();
+      renderPreview();
+    }
+
+    loadAutoSave();
+    renderAll();
+  </script>
+</body>
+</html>
